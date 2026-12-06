@@ -1,0 +1,21 @@
+{
+  "name": "@cloudflare-nodes/bridge",
+  "version": "1.0.0",
+  "description": "Shared HTTP framework and node lifecycle utilities for compute nodes: router, server, envelopes, rate limiting, and optional schema validation.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./http": "./src/http/index.js",
+    "./node": "./src/node/index.js",
+    "./util": "./src/util/index.js"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
