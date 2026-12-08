@@ -35,8 +35,8 @@ function errorResponse(err) {
     'content-type': 'application/json; charset=utf-8'
   }
   if (err.name === 'RateLimitException' || err instanceof RateLimitException || status === 429) {
-    const retryAfter = typeof err.retryAfter === 'number' && err.retryAfter > 0 ? err.retryAfter : 60
-    headers['retry-after'] = String(retryAfter)
+    const retry_after = typeof err.retry_after === 'number' && err.retry_after > 0 ? err.retry_after : 60
+    headers['retry-after'] = String(retry_after)
     headers['ratelimit-remaining'] = '0'
   }
   const body = JSON.stringify({
@@ -188,7 +188,7 @@ export class Router {
   /**
    * Registers a route handler for a given HTTP method and path pattern.
    *
-   * Optional `options.requestSchema` and `options.responseSchema` enable fail-fast
+   * Optional `options.request_schema` and `options.response_schema` enable fail-fast
    * validation of JSON request and response bodies.
    *
    * @param {string} method - HTTP method
@@ -223,13 +223,13 @@ export class Router {
       subdomain: options.subdomain !== undefined ? options.subdomain : null,
       access: options.access !== undefined ? options.access : null,
       type: routeType,
-      isDefaultStatic: Boolean(options.isDefaultStatic),
-      requestSchema: options.requestSchema || null,
-      responseSchema: options.responseSchema || null
+      is_default_static: Boolean(options.is_default_static),
+      request_schema: options.request_schema || null,
+      response_schema: options.response_schema || null
     }
 
     const existingDefaultIdx = this.routes.findIndex(
-      (r) => r.isDefaultStatic && r.method === normalizedMethod && r.path === path
+      (r) => r.is_default_static && r.method === normalizedMethod && r.path === path
     )
     if (existingDefaultIdx !== -1) {
       this.routes[existingDefaultIdx] = routeEntry
@@ -340,7 +340,7 @@ export class Router {
         context.setParams(params || {})
 
         // Fail-fast request schema validation
-        if (entry.requestSchema) {
+        if (entry.request_schema) {
           let body
           try {
             body = await context.json()
@@ -350,7 +350,7 @@ export class Router {
             throw e
           }
           try {
-            Web.validateSchema(body, entry.requestSchema)
+            Web.validateSchema(body, entry.request_schema)
           } catch (err) {
             const e = new Error(err.message || 'request body validation failed')
             e.status = err.status || 400
@@ -365,7 +365,7 @@ export class Router {
           : response
 
         // Fail-fast response schema validation
-        if (entry.responseSchema && finalResponse instanceof Response) {
+        if (entry.response_schema && finalResponse instanceof Response) {
           try {
             const clone = finalResponse.clone()
             const text = await clone.text()
@@ -373,7 +373,7 @@ export class Router {
               const parsed = JSON.parse(text)
               // Unwrap common envelope { success, data }
               const candidate = parsed && typeof parsed === 'object' && 'data' in parsed ? parsed.data : parsed
-              Web.validateSchema(candidate, entry.responseSchema)
+              Web.validateSchema(candidate, entry.response_schema)
             }
           } catch (err) {
             const e = new Error('response body validation failed: ' + (err.message || err))
@@ -540,40 +540,40 @@ export class RequestContext {
     return this.rawRequest.body
   }
 
-  rateLimit(cost = 1, perRoute = false) {
+  rateLimit(cost = 1, per_route = false) {
     // Verifications
     if (typeof cost !== 'number' || isNaN(cost) || cost < 0 || !Number.isInteger(cost)) {
       throw new TypeError('cost must be a non-negative integer')
-    } else if (typeof perRoute !== 'boolean') {
-      throw new TypeError('perRoute must be a boolean')
+    } else if (typeof per_route !== 'boolean') {
+      throw new TypeError('per_route must be a boolean')
     }
 
     this.rateLimitCost = cost
-    this.rateLimitPerRoute = perRoute
+    this.rateLimitPerRoute = per_route
 
     const remainingHeader = this.header('x-ratelimit-remaining') || this.header('ratelimit-remaining')
     if (remainingHeader !== null && remainingHeader !== undefined && String(remainingHeader).trim() !== '') {
       const remaining = parseInt(String(remainingHeader).trim(), 10)
       if (!isNaN(remaining) && cost > remaining) {
         const resetHeader = this.header('x-ratelimit-reset') || this.header('ratelimit-reset')
-        const retryAfter = resetHeader ? parseInt(String(resetHeader).trim(), 10) : 60
-        throw new RateLimitException(cost, remaining, !isNaN(retryAfter) && retryAfter > 0 ? retryAfter : 60)
+        const retry_after = resetHeader ? parseInt(String(resetHeader).trim(), 10) : 60
+        throw new RateLimitException(cost, remaining, !isNaN(retry_after) && retry_after > 0 ? retry_after : 60)
       }
     }
 
     return this
   }
 
-  addRateLimit(cost = 1, perRoute = false) {
+  addRateLimit(cost = 1, per_route = false) {
     // Verifications
     if (typeof cost !== 'number' || isNaN(cost) || cost < 0 || !Number.isInteger(cost)) {
       throw new TypeError('cost must be a non-negative integer')
-    } else if (typeof perRoute !== 'boolean') {
-      throw new TypeError('perRoute must be a boolean')
+    } else if (typeof per_route !== 'boolean') {
+      throw new TypeError('per_route must be a boolean')
     }
 
     const currentCost = this.rateLimitCost === null ? 0 : this.rateLimitCost
-    return this.rateLimit(currentCost + cost, perRoute || this.rateLimitPerRoute)
+    return this.rateLimit(currentCost + cost, per_route || this.rateLimitPerRoute)
   }
 
   rateLimitCostValue() {

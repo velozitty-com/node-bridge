@@ -1,5 +1,5 @@
 {
-  "name": "@cloudflare-nodes/bridge",
+  "name": "@velozitty/bridge",
   "version": "1.0.0",
   "description": "Shared HTTP framework and node lifecycle utilities for compute nodes: router, server, envelopes, rate limiting, and optional schema validation.",
   "type": "module",
@@ -11,11 +11,15 @@
     "./util": "./src/util/index.js"
   },
   "scripts": {
-    "test": "bun test"
+    "test": "node --test test/*.test.js"
   },
   "private": true,
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
   }
 }

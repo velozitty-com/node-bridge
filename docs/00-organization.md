@@ -2,11 +2,11 @@
 
 ## 0.1 Purpose
 
-Bridge provides the shared HTTP framework and node lifecycle utilities consumed by compute nodes. It covers routing, server boot, web envelopes, rate limiting, and declarative schema validation. It excludes AI, SMTP, Redis, PostgreSQL, and storage modules.
+Bridge provides the shared HTTP framework and node lifecycle utilities consumed by compute nodes. It covers routing, server boot, web envelopes, rate limiting, and JSON Schema 2020-12 validation. It excludes AI, SMTP, Redis, PostgreSQL, and storage modules.
 
 ## 0.2 Module
 
-Package name: `@cloudflare-nodes/bridge`. Entry point: `src/index.js`. Type: ESM. Runtime dependencies: none.
+Package name: `@velozitty/bridge`. Entry point: `src/index.js`. Type: ESM. Runtime dependencies: `ajv` (JSON Schema 2020-12 validator) and `ajv-formats` (string format assertions).
 
 ## 0.3 Exports
 
@@ -19,7 +19,7 @@ Package name: `@cloudflare-nodes/bridge`. Entry point: `src/index.js`. Type: ESM
 
 ## 0.4 Conventions
 
-- Zero runtime dependencies.
+- Validation executes through a shared Ajv instance configured for JSON Schema draft 2020-12 with registered string formats.
 - ESM only.
 - No `switch` statements.
 - Markers: `// Static`, `// Object`, `// Getters`, `// Public Methods`, `// Private Methods`, `// Utilities`, `// Verifications`.

@@ -40,7 +40,7 @@ Generates an in-memory development NodeGrant token in canonical `ngr.` format.
 | :--- | :--- | :--- | :--- |
 | `module` | `String` | Non-empty | Module identifier. |
 | `subdomain` | `String` or `null` | - | Node subdomain. |
-| `extraAddresses` | `Array<String>` | Non-empty strings | Extra IP addresses to authorize. |
+| `extra_addresses` | `Array<String>` | Non-empty strings | Extra IP addresses to authorize. |
 
 ### 3.2.2 Return Value
 
@@ -60,7 +60,7 @@ flowchart LR
   A --> C[resolveInternalOrigin]
   A --> D[createDevNodeGrant]
   B --> E[manifest]
-  C --> F[internalOrigin]
+  C --> F[internal_origin]
   D --> G[grant]
   E --> H[composeNode result]
   F --> H
@@ -79,9 +79,9 @@ flowchart LR
 | `port` | `Integer` | 1 to 65535 | TCP listen port. Default `3000`. |
 | `upstream` | `String` | URL | Override for the local application upstream URL. |
 | `subdomain` | `String` or `null` | - | Node subdomain. |
-| `extraAddresses` | `Array<String>` | Non-empty strings | Extra IP addresses authorized by the grant. |
-| `serviceName` | `String` | - | Service identifier for logs. |
-| `onDrain` | `Function` or `null` | - | Callback invoked when the node transitions to DRAINING. |
+| `extra_addresses` | `Array<String>` | Non-empty strings | Extra IP addresses authorized by the grant. |
+| `service_name` | `String` | - | Service identifier for logs. |
+| `on_drain` | `Function` or `null` | - | Callback invoked when the node transitions to DRAINING. |
 
 ### 3.3.3 Return Value
 
@@ -91,11 +91,11 @@ flowchart LR
 | `router` | `Object` | - | Source router. |
 | `host` | `String` | - | Bound host. |
 | `port` | `Integer` | - | Bound port. |
-| `internalOrigin` | `String` | URL | Origin the edge uses to reach the node. |
-| `internalPort` | `Integer` | - | Port extracted from the internal origin. |
+| `internal_origin` | `String` | URL | Origin the edge uses to reach the node. |
+| `internal_port` | `Integer` | - | Port extracted from the internal origin. |
 | `grant` | `String` | `ngr.` prefix | Development NodeGrant token. |
 | `subdomain` | `String` or `null` | - | Node subdomain. |
-| `extraAddresses` | `Array<String>` | - | Authorized extra addresses. |
+| `extra_addresses` | `Array<String>` | - | Authorized extra addresses. |
 | `routes` | `Array<Object>` | - | Formatted route manifest. |
 | `start` | `Function` | - | Boots the HTTP server. Returns the server handle. |
 | `stop` | `Function` | - | Closes the HTTP server. |
@@ -109,8 +109,8 @@ flowchart LR
 | `port` out of range | `TypeError` |
 | `host` empty | `TypeError` |
 | `subdomain` not string or null | `TypeError` |
-| `onDrain` not a function | `TypeError` |
-| `extraAddresses` contains empty values | `TypeError` |
+| `on_drain` not a function | `TypeError` |
+| `extra_addresses` contains empty values | `TypeError` |
 
 ## 3.4 resolveInternalOrigin
 
@@ -127,5 +127,5 @@ Resolves the address the edge must use to reach an application server in local d
 
 | Field | Type | Constraint | Description |
 | :--- | :--- | :--- | :--- |
-| `internalOrigin` | `String` | URL | Resolved origin. Honors `NODE_INTERNAL_ORIGIN`. |
-| `internalPort` | `Integer` | - | Extracted port. |
+| `internal_origin` | `String` | URL | Resolved origin. Honors `NODE_INTERNAL_ORIGIN`. |
+| `internal_port` | `Integer` | - | Extracted port. |

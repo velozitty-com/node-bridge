@@ -2,31 +2,44 @@
 
 ## 2.1 Overview
 
-Routes accept optional `requestSchema` and `responseSchema` descriptors. When provided, the framework validates JSON bodies fail-fast: request violations produce HTTP 400, response violations produce HTTP 500.
+Routes accept optional `request_schema` and `response_schema` descriptors. Validation executes through a shared Ajv instance configured for JSON Schema draft 2020-12 with `ajv-formats` string assertions. Request violations produce HTTP 400 before the handler runs; response violations produce HTTP 500 after the handler returns.
 
-## 2.2 Schema Descriptor
+## 2.2 Validation Surface
 
-Declarative JSON schema subset supported by `Web.validateSchema`:
-
-| Keyword | Applies To | Description |
+| Method | Contract | Failure |
 | :--- | :--- | :--- |
-| `type` | any | `string`, `number`, `integer`, `boolean`, `object`, `array`, `null`. |
-| `required` | object | Required property names. |
-| `properties` | object | Property schemas. |
-| `additionalProperties` | object | When `false`, rejects unknown keys. |
-| `enum` | any | Allowed values. |
-| `const` | any | Exact value. |
-| `minLength` / `maxLength` | string | Length bounds. |
-| `pattern` | string | Regular expression. |
-| `minimum` / `maximum` | number | Numeric bounds. |
-| `minItems` / `maxItems` | array | Array size bounds. |
-| `items` | array | Item schema. |
-| `oneOf` / `anyOf` | any | Variant matching. |
+| `Web.addSchemas(schemas)` | Registers schema objects by canonical `$id` for `$ref` resolution. Accepts one schema or an array. | `TypeError` for a malformed schema, an empty `$id`, or a duplicate `$id`. |
+| `Web.validator()` | Returns the shared Ajv 2020-12 instance with registered formats. | None. |
+| `Web.validateSchema(value, schema, path)` | Validates a deserialized payload against a schema descriptor. | `TypeError` with `.status = 400` and one diagnostic entry per Ajv error. |
 
-## 2.3 Request Validation
+## 2.3 Supported Dialect
 
-When `requestSchema` is set, the framework reads and parses the request body, validates it, and stores the validated payload in context state under `validatedBody`. Invalid payloads throw before the handler executes.
+`Web.validateSchema` accepts the complete JSON Schema 2020-12 vocabulary provided by Ajv 8, including `$ref`, `$defs`, `$anchor`, `allOf`, `anyOf`, `oneOf`, `not`, `if`/`then`/`else`, `unevaluatedProperties`, `dependentSchemas`, `patternProperties`, `propertyNames`, `contains`, `uniqueItems`, `const`, `enum`, `format`, `contentEncoding`, and numeric and string bounds.
 
-## 2.4 Response Validation
+Schemas registered through `Web.addSchemas` are compiled by `$id` and reused. Compiled validators for inline descriptors are cached by object identity. When a descriptor carries a registered `$id`, that compiled validator takes precedence over recompilation.
 
-When `responseSchema` is set, the framework reads the response body, unwraps a common `{ success, data }` envelope to validate `data`, and throws on mismatch.
+## 2.4 Canonical Reference Resolution
+
+Cross-schema references resolve through canonical `$id` URLs. The runner registers its packet and message schemas once during startup, and route descriptors reference them by `$ref`:
+
+```js
+import { Web } from '@velozitty/bridge/http'
+
+Web.addSchemas([
+  envelopeSchema,
+  textMessageSchema,
+  mediaMessageSchema,
+  patchMessageSchema,
+  messagePacketSchema
+])
+```
+
+Canonical schemas remain the single source of truth. Route descriptors declare `$ref` to a canonical `$id` instead of duplicating field definitions.
+
+## 2.5 Request Validation
+
+When `request_schema` is set, the router reads and parses the request body, validates it, and stores the validated payload in context state under `validatedBody`. Invalid payloads throw before the handler executes.
+
+## 2.6 Response Validation
+
+When `response_schema` is set, the router reads the response body, unwraps the `{ success, data }` envelope to validate `data`, and throws on mismatch.

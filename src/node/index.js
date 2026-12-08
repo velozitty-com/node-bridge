@@ -15,7 +15,7 @@ import { boot } from '../http/server.js'
  *
  * @param {string} module - Module identifier matching the compose network alias
  * @param {string} upstream - Local application upstream URL
- * @returns {{ internalOrigin: string, internalPort: number }} Resolved origin and port
+ * @returns {{ internal_origin: string, internal_port: number }} Resolved origin and port
  */
 function resolveInternalOrigin(module, upstream) {
   const parsed = new URL(upstream)
@@ -23,8 +23,8 @@ function resolveInternalOrigin(module, upstream) {
   const configured = process.env.NODE_INTERNAL_ORIGIN
 
   return {
-    internalOrigin: configured && configured.trim() ? configured.trim() : `http://${module}:${port}`,
-    internalPort: port
+    internal_origin: configured && configured.trim() ? configured.trim() : `http://${module}:${port}`,
+    internal_port: port
   }
 }
 
@@ -107,10 +107,10 @@ export function formatRoutesFromRouter(router) {
  * @param {Object} options - Options
  * @param {string} options.module - Module identifier
  * @param {string} [options.subdomain=null] - Node subdomain
- * @param {string[]} [options.extraAddresses=[]] - Extra IP addresses to authorize
+ * @param {string[]} [options.extra_addresses=[]] - Extra IP addresses to authorize
  * @returns {string} Canonical NodeGrant token starting with ngr.
  */
-export function createDevNodeGrant({ module, subdomain = null, extraAddresses = [] } = {}) {
+export function createDevNodeGrant({ module, subdomain = null, extra_addresses = [] } = {}) {
   // Verifications
   if (!module || typeof module !== 'string') {
     throw new TypeError('module must be a non-empty string')
@@ -118,9 +118,9 @@ export function createDevNodeGrant({ module, subdomain = null, extraAddresses = 
     throw new TypeError('subdomain must be a string or null')
   }
 
-  for (const addr of extraAddresses) {
+  for (const addr of extra_addresses) {
     if (typeof addr !== 'string' || addr.trim().length === 0) {
-      throw new TypeError('extraAddresses must contain only non-empty strings')
+      throw new TypeError('extra_addresses must contain only non-empty strings')
     }
   }
 
@@ -146,10 +146,10 @@ export { resolveInternalOrigin }
  * @param {number} [options.port=3000] - TCP listen port
  * @param {string} [options.upstream] - Override for the local application upstream URL
  * @param {string} [options.subdomain=null] - Node subdomain
- * @param {string[]} [options.extraAddresses=[]] - Extra IP addresses authorized by the grant
- * @param {string} [options.serviceName] - Service identifier for logs
- * @param {Function} [options.onDrain] - Callback invoked when the node transitions to DRAINING
- * @returns {{ module: string, router: Object, host: string, port: number, internalOrigin: string, internalPort: number, grant: string, subdomain: (string|null), extraAddresses: string[], routes: Array<Object>, start: () => Promise<Object>, stop: () => void }}
+ * @param {string[]} [options.extra_addresses=[]] - Extra IP addresses authorized by the grant
+ * @param {string} [options.service_name] - Service identifier for logs
+ * @param {Function} [options.on_drain] - Callback invoked when the node transitions to DRAINING
+ * @returns {{ module: string, router: Object, host: string, port: number, internal_origin: string, internal_port: number, grant: string, subdomain: (string|null), extra_addresses: string[], routes: Array<Object>, start: () => Promise<Object>, stop: () => void }}
  */
 export function composeNode({
   module,
@@ -158,9 +158,9 @@ export function composeNode({
   port = 3000,
   upstream,
   subdomain = null,
-  extraAddresses = [],
-  serviceName,
-  onDrain = null
+  extra_addresses = [],
+  service_name,
+  on_drain = null
 } = {}) {
   // Verifications
   if (!module || typeof module !== 'string') {
@@ -173,19 +173,19 @@ export function composeNode({
     throw new TypeError('host must be a non-empty string')
   } else if (subdomain !== null && typeof subdomain !== 'string') {
     throw new TypeError('subdomain must be a string or null')
-  } else if (onDrain !== null && typeof onDrain !== 'function') {
-    throw new TypeError('onDrain must be a function')
+  } else if (on_drain !== null && typeof on_drain !== 'function') {
+    throw new TypeError('on_drain must be a function')
   }
 
-  for (const addr of extraAddresses) {
+  for (const addr of extra_addresses) {
     if (typeof addr !== 'string' || addr.trim().length === 0) {
-      throw new TypeError('extraAddresses must contain only non-empty strings')
+      throw new TypeError('extra_addresses must contain only non-empty strings')
     }
   }
 
   const resolvedUpstream = upstream && upstream.trim() ? upstream.trim() : `http://${host}:${port}`
-  const { internalOrigin, internalPort } = resolveInternalOrigin(module, resolvedUpstream)
-  const grant = createDevNodeGrant({ module, subdomain, extraAddresses })
+  const { internal_origin, internal_port } = resolveInternalOrigin(module, resolvedUpstream)
+  const grant = createDevNodeGrant({ module, subdomain, extra_addresses })
   const routes = formatRoutesFromRouter(router)
 
   let handle = null
@@ -195,8 +195,8 @@ export function composeNode({
       host,
       port,
       router,
-      serviceName: serviceName || module,
-      onDrain
+      service_name: service_name || module,
+      on_drain
     })
     return handle
   }
@@ -213,11 +213,11 @@ export function composeNode({
     router,
     host,
     port,
-    internalOrigin,
-    internalPort,
+    internal_origin,
+    internal_port,
     grant,
     subdomain,
-    extraAddresses: [...extraAddresses],
+    extra_addresses: [...extra_addresses],
     routes,
     start,
     stop

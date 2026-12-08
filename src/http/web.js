@@ -1,14 +1,24 @@
+import Ajv2020 from 'ajv/dist/2020.js'
+import addFormats from 'ajv-formats'
+
 /**
  * Web utility module for Bridge HTTP services.
  * Provides standardized JSON envelope responses, pagination parameter extraction,
- * query parameter parsing, content-length validation, and declarative schema validation.
+ * query parameter parsing, content-length validation, and JSON Schema 2020-12 validation.
  *
  * @see docs/01-http-framework.md
+ * @see docs/02-schema-validation.md
  */
 
 // Object
 
 export class Web {
+
+  // Static
+
+  static _validator = null
+
+  static _compiled = new WeakMap()
 
   // Public Methods
 
@@ -409,11 +419,11 @@ export class Web {
    * alongside any forwarded `Session <token>`.
    *
    * @param {Object} ctx - RequestContext or request object
-   * @returns {{ identityId: string|null, scopes: string[], sessionToken: string|null }}
+   * @returns {{ identity_id: string|null, scopes: string[], session_token: string|null }}
    */
   static extractEdgeIdentity(ctx) {
     const rawIdentity = Web.readHeader(ctx, 'x-identity-id')
-    const identityId = typeof rawIdentity === 'string' && rawIdentity.trim().length > 0
+    const identity_id = typeof rawIdentity === 'string' && rawIdentity.trim().length > 0
       ? rawIdentity.trim()
       : null
 
@@ -423,11 +433,11 @@ export class Web {
       : []
 
     const { scheme, token } = Web.extractAuthorization(ctx)
-    const sessionToken = scheme && (scheme.toLowerCase() === 'session' || scheme.toLowerCase() === 'bearer')
+    const session_token = scheme && (scheme.toLowerCase() === 'session' || scheme.toLowerCase() === 'bearer')
       ? token
       : null
 
-    return { identityId, scopes, sessionToken }
+    return { identity_id, scopes, session_token }
   }
 
   /**
@@ -436,7 +446,7 @@ export class Web {
    * validating `Authorization: NodeKey`.
    *
    * @param {Object} ctx - RequestContext or HTTP request-like object
-   * @returns {{ module: string, nodeId: string|null }|null} Verified internal node descriptor or null
+   * @returns {{ module: string, node_id: string|null }|null} Verified internal node descriptor or null
    */
   static resolveInternalNode(ctx) {
     const rawModule = Web.readHeader(ctx, 'x-node-module')
@@ -445,13 +455,13 @@ export class Web {
     }
 
     const rawNodeId = Web.readHeader(ctx, 'x-node-id')
-    const nodeId = typeof rawNodeId === 'string' && rawNodeId.trim().length > 0
+    const node_id = typeof rawNodeId === 'string' && rawNodeId.trim().length > 0
       ? rawNodeId.trim()
       : null
 
     return {
       module: rawModule.trim().toLowerCase(),
-      nodeId
+      node_id
     }
   }
 
@@ -461,7 +471,7 @@ export class Web {
    *
    * @param {Object} ctx - RequestContext or HTTP request object
    * @param {Array<string>} [allowedModules=[]] - Permitted calling module names
-   * @returns {{ module: string, nodeId: string|null, node_id: string|null }}
+   * @returns {{ module: string, node_id: string|null, node_id: string|null }}
    * @throws {Error} With `.status` and `.statusCode` set to 401 or 403
    */
   static requireInternalNode(ctx, allowedModules = []) {
@@ -486,220 +496,103 @@ export class Web {
 
     return {
       module: resolved.module,
-      nodeId: resolved.nodeId,
-      node_id: resolved.nodeId
+      node_id: resolved.node_id,
+      node_id: resolved.node_id
     }
   }
 
   /**
-   * Strictly validates a deserialized JSON payload against a declarative JSON Schema contract,
-   * rejecting missing required properties, type/pattern/range violations, and any unknown or
-   * misplaced keys (`additionalProperties: false`) synchronously with HTTP status 400.
+   * Registers canonical JSON schemas by their canonical $id for $ref resolution.
    *
-   * @param {*} value - Parsed JSON value to validate
-   * @param {Object} schema - Declarative schema descriptor
-   * @param {string} [path='body'] - Current property path for diagnostics
-   * @throws {TypeError|RangeError} Error with `.status = 400` when validation fails
+   * @see docs/02-schema-validation.md
+   * @param {Object|Array<Object>} schemas - Schema objects carrying a canonical $id.
+   * @returns {void}
+   * @throws {TypeError} If a schema is malformed or its $id is already registered.
    */
-  static validateSchema(value, schema, path = 'body') {
-    return Web.validateSchemaInternal(value, schema, path, true)
+  static addSchemas(schemas) {
+    const list = Array.isArray(schemas) ? schemas : [schemas]
+    if (list.length === 0) {
+      throw new TypeError('schemas must contain at least one schema')
+    }
+    const ajv = Web.validator()
+    for (const schema of list) {
+      if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
+        throw new TypeError('schema must be a plain object')
+      }
+      if (typeof schema.$id !== 'string' || schema.$id.trim() === '') {
+        throw new TypeError('schema.$id must be a non-empty string')
+      }
+      ajv.addSchema(schema, schema.$id)
+    }
   }
 
   /**
-   * Declarative validation primitive shared by `validateSchema` and its recursive calls.
-   * Root constraints are applied AFTER `oneOf` variants so closed objects stay closed.
+   * Returns the shared JSON Schema 2020-12 validator with registered string formats.
+   *
+   * @see docs/02-schema-validation.md
+   * @returns {Object} Configured Ajv instance.
    */
-  static validateSchemaInternal(value, schema, path, applyOneOf) {
-    // Verifications
+  static validator() {
+    if (Web._validator === null) {
+      const ajv = new Ajv2020({ allErrors: true, strict: false })
+      addFormats(ajv)
+      Web._validator = ajv
+    }
+    return Web._validator
+  }
+
+  /**
+   * Validates a deserialized JSON payload against a canonical JSON Schema.
+   *
+   * @see docs/02-schema-validation.md
+   * @param {*} value - Parsed JSON value to validate.
+   * @param {Object} schema - JSON Schema descriptor, optionally registered by $id.
+   * @param {string} [path='body'] - Diagnostic path prefix.
+   * @returns {void}
+   * @throws {TypeError} With .status = 400 when the payload violates the schema.
+   */
+  static validateSchema(value, schema, path = 'body') {
     if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
       throw new TypeError('schema descriptor must be a plain object')
     }
-
-    if (applyOneOf && Array.isArray(schema.anyOf) && schema.anyOf.length > 0) {
-      let anyMatched = false
-      let anyFirstError = null
-      for (let i = 0; i < schema.anyOf.length; i++) {
-        try {
-          Web.validateSchemaInternal(value, schema.anyOf[i], path, false)
-          anyMatched = true
-          break
-        } catch (err) {
-          if (!anyFirstError) {
-            anyFirstError = err
-          }
-        }
-      }
-      if (!anyMatched) {
-        const err = anyFirstError || new TypeError(`${path} does not match any permitted schema variant`)
-        err.status = 400
-        throw err
-      }
-    }
-
-    if (applyOneOf && Array.isArray(schema.oneOf) && schema.oneOf.length > 0) {
-      let matches = 0
-      let firstError = null
-      for (let i = 0; i < schema.oneOf.length; i++) {
-        try {
-          Web.validateSchemaInternal(value, schema.oneOf[i], path, false)
-          matches += 1
-        } catch (err) {
-          if (!firstError) {
-            firstError = err
-          }
-        }
-      }
-      if (matches !== 1) {
-        const err = matches === 0
-          ? (firstError || new TypeError(`${path} does not match any permitted schema variant`))
-          : new TypeError(`${path} matches more than one permitted schema variant`)
-        err.status = 400
-        throw err
-      }
-    }
-
-    if (schema.const !== undefined && value !== schema.const) {
-      const err = new TypeError(`${path} must equal ${JSON.stringify(schema.const)}`)
-      err.status = 400
-      throw err
-    }
-
-    if (schema.type !== undefined) {
-      const allowedTypes = Array.isArray(schema.type) ? schema.type : [schema.type]
-      const actualType = detectSchemaType(value)
-      const matchesType = allowedTypes.includes(actualType)
-        || (actualType === 'integer' && allowedTypes.includes('number'))
-      if (!matchesType) {
-        const err = new TypeError(`${path} must be of type ${allowedTypes.join(' | ')}`)
-        err.status = 400
-        throw err
-      }
-    }
-
-    if (schema.enum !== undefined && !schema.enum.includes(value)) {
-      const err = new TypeError(`${path} must be one of: ${schema.enum.map(v => JSON.stringify(v)).join(', ')}`)
-      err.status = 400
-      throw err
-    }
-
-    if (value === null) {
+    const validate = Web.compileSchema(schema)
+    if (validate(value)) {
       return
     }
-
-    if (typeof value === 'string') {
-      if (Number.isInteger(schema.minLength) && value.length < schema.minLength) {
-        const err = new RangeError(`${path} must have at least ${schema.minLength} characters`)
-        err.status = 400
-        throw err
-      }
-      if (Number.isInteger(schema.maxLength) && value.length > schema.maxLength) {
-        const err = new RangeError(`${path} must not exceed ${schema.maxLength} characters`)
-        err.status = 400
-        throw err
-      }
-      if (schema.pattern) {
-        const regex = schema.pattern instanceof RegExp ? schema.pattern : new RegExp(schema.pattern)
-        if (!regex.test(value)) {
-          const err = new TypeError(`${path} has invalid format`)
-          err.status = 400
-          throw err
-        }
-      }
-      return
-    }
-
-    if (typeof value === 'number') {
-      if (!Number.isFinite(value)) {
-        const err = new RangeError(`${path} must be a finite number`)
-        err.status = 400
-        throw err
-      }
-      if (schema.minimum !== undefined && value < schema.minimum) {
-        const err = new RangeError(`${path} must be >= ${schema.minimum}`)
-        err.status = 400
-        throw err
-      }
-      if (schema.maximum !== undefined && value > schema.maximum) {
-        const err = new RangeError(`${path} must be <= ${schema.maximum}`)
-        err.status = 400
-        throw err
-      }
-      return
-    }
-
-    if (Array.isArray(value)) {
-      if (Number.isInteger(schema.minItems) && value.length < schema.minItems) {
-        const err = new RangeError(`${path} must contain at least ${schema.minItems} item(s)`)
-        err.status = 400
-        throw err
-      }
-      if (Number.isInteger(schema.maxItems) && value.length > schema.maxItems) {
-        const err = new RangeError(`${path} must not exceed ${schema.maxItems} item(s)`)
-        err.status = 400
-        throw err
-      }
-      if (schema.items) {
-        for (let i = 0; i < value.length; i++) {
-          Web.validateSchemaInternal(value[i], schema.items, `${path}[${i}]`, true)
-        }
-      }
-      return
-    }
-
-    if (typeof value === 'object') {
-      const properties = schema.properties && typeof schema.properties === 'object' ? schema.properties : {}
-      const keys = Object.keys(value)
-
-      if (schema.additionalProperties === false) {
-        for (let i = 0; i < keys.length; i++) {
-          const key = keys[i]
-          if (!Object.prototype.hasOwnProperty.call(properties, key)) {
-            const err = new TypeError(`Unexpected property "${key}" in ${path}`)
-            err.status = 400
-            throw err
-          }
-        }
-      }
-
-      if (Array.isArray(schema.required)) {
-        for (let i = 0; i < schema.required.length; i++) {
-          const reqKey = schema.required[i]
-          if (!Object.prototype.hasOwnProperty.call(value, reqKey) || value[reqKey] === undefined) {
-            const err = new TypeError(`Missing required property "${reqKey}" in ${path}`)
-            err.status = 400
-            throw err
-          }
-        }
-      }
-
-      if (schema.not && Array.isArray(schema.not.required)) {
-        const hasAllForbidden = schema.not.required.length > 0
-          && schema.not.required.every((k) => Object.prototype.hasOwnProperty.call(value, k) && value[k] !== undefined)
-        if (hasAllForbidden) {
-          const err = new TypeError(`Property "${schema.not.required.join(', ')}" is forbidden in ${path}`)
-          err.status = 400
-          throw err
-        }
-      }
-
-      for (let i = 0; i < keys.length; i++) {
-        const key = keys[i]
-        if (Object.prototype.hasOwnProperty.call(properties, key) && value[key] !== undefined) {
-          Web.validateSchemaInternal(value[key], properties[key], `${path}.${key}`, true)
-        }
-      }
-    }
+    const errors = Array.isArray(validate.errors) ? validate.errors : []
+    const details = errors.map((error) => {
+      const location = path + (typeof error.instancePath === 'string' ? error.instancePath : '')
+      const message = typeof error.message === 'string' ? error.message : 'is invalid'
+      return location + ' ' + message
+    })
+    const err = new TypeError(details.length > 0 ? details.join('; ') : path + ' is invalid')
+    err.status = 400
+    throw err
   }
 
-}
+  // Private Methods
 
-// Utilities
-
-function detectSchemaType(value) {
-  if (value === null) return 'null'
-  if (Array.isArray(value)) return 'array'
-  if (typeof value === 'number') {
-    return Number.isInteger(value) ? 'integer' : 'number'
+  /**
+   * Compiles a schema once and reuses the compiled validator.
+   *
+   * @see docs/02-schema-validation.md
+   * @param {Object} schema - JSON Schema descriptor.
+   * @returns {Function} Compiled Ajv validator.
+   */
+  static compileSchema(schema) {
+    const ajv = Web.validator()
+    if (typeof schema.$id === 'string' && schema.$id.trim() !== '') {
+      const registered = ajv.getSchema(schema.$id)
+      if (registered !== undefined) {
+        return registered
+      }
+    }
+    if (Web._compiled.has(schema)) {
+      return Web._compiled.get(schema)
+    }
+    const compiled = ajv.compile(schema)
+    Web._compiled.set(schema, compiled)
+    return compiled
   }
-  return typeof value
+
 }

@@ -25,7 +25,7 @@ Each request is wrapped in a `RequestContext` exposing method, pathname, params,
 
 ## 1.3 Server Boot
 
-`boot({ host, port, router, serviceName, onDrain })` starts a `node:http` server bound to host:port and dispatches requests through the router.
+`boot({ host, port, router, service_name, on_drain })` starts a `node:http` server bound to host:port and dispatches requests through the router.
 
 ## 1.4 Web Envelopes
 

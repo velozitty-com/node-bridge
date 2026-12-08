@@ -92,11 +92,11 @@ export async function writeResponse(res, response) {
  * @param {string} [options.host='127.0.0.1'] - Network interface host address
  * @param {number} options.port - TCP listen port (0 for ephemeral)
  * @param {Router} options.router - Universal Router instance
- * @param {string} [options.serviceName='bridge'] - Service identifier
- * @param {Function} [options.onDrain=null] - Lifecycle callback invoked when node transitions to DRAINING
+ * @param {string} [options.service_name='bridge'] - Service identifier
+ * @param {Function} [options.on_drain=null] - Lifecycle callback invoked when node transitions to DRAINING
  * @returns {Promise<{ server: http.Server, host: string, port: number, close: () => Promise<void> }>}
  */
-export async function boot({ host = '127.0.0.1', port, router, serviceName = 'bridge', onDrain = null } = {}) {
+export async function boot({ host = '127.0.0.1', port, router, service_name = 'bridge', on_drain = null } = {}) {
   // Verifications
   if (!router || (typeof router.dispatch !== 'function' && !(router instanceof Router))) {
     throw new TypeError('router must be an instance of Router or expose a dispatch function')
@@ -104,8 +104,8 @@ export async function boot({ host = '127.0.0.1', port, router, serviceName = 'br
     throw new TypeError('port must be a non-negative number')
   } else if (!host || typeof host !== 'string') {
     throw new TypeError('host must be a non-empty string')
-  } else if (onDrain !== null && typeof onDrain !== 'function') {
-    throw new TypeError('onDrain must be a function')
+  } else if (on_drain !== null && typeof on_drain !== 'function') {
+    throw new TypeError('on_drain must be a function')
   }
 
   const server = http.createServer(async (req, res) => {
@@ -125,7 +125,7 @@ export async function boot({ host = '127.0.0.1', port, router, serviceName = 'br
     server.on('error', reject)
     server.listen(port, host, () => {
       const actualPort = server.address().port
-      console.log(`[bridge] HTTP server listening on http://${host}:${actualPort} service=${serviceName}`)
+      console.log(`[bridge] HTTP server listening on http://${host}:${actualPort} service=${service_name}`)
       resolve({
         server,
         host,

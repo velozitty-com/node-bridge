@@ -30,22 +30,22 @@ export class RateLimit {
    *
    * @param {Headers|Response|Object} target - Target headers or Response
    * @param {number} [cost=1] - Credit units consumed by request
-   * @param {boolean} [perRoute=false] - Whether rate limit is scoped to specific route
+   * @param {boolean} [per_route=false] - Whether rate limit is scoped to specific route
    * @returns {Headers|Response|Object} Modified target
    */
-  static set(target, cost = DEFAULT_RATE_LIMIT_COST, perRoute = false) {
+  static set(target, cost = DEFAULT_RATE_LIMIT_COST, per_route = false) {
     // Verifications
     if (!target) {
       throw new TypeError('target must be provided')
     } else if (typeof cost !== 'number' || isNaN(cost) || cost < 0 || !Number.isInteger(cost)) {
       throw new TypeError('cost must be a non-negative integer')
-    } else if (typeof perRoute !== 'boolean') {
-      throw new TypeError('perRoute must be a boolean')
+    } else if (typeof per_route !== 'boolean') {
+      throw new TypeError('per_route must be a boolean')
     }
 
     if (target instanceof Response) {
       target.headers.set(HEADER_RATELIMIT_USED, String(cost))
-      if (perRoute) {
+      if (per_route) {
         target.headers.set(HEADER_RATELIMIT_ROUTE, 'true')
       }
       return target
@@ -53,14 +53,14 @@ export class RateLimit {
 
     if (typeof target.set === 'function') {
       target.set(HEADER_RATELIMIT_USED, String(cost))
-      if (perRoute) {
+      if (per_route) {
         target.set(HEADER_RATELIMIT_ROUTE, 'true')
       }
       return target
     }
 
     target[HEADER_RATELIMIT_USED] = String(cost)
-    if (perRoute) {
+    if (per_route) {
       target[HEADER_RATELIMIT_ROUTE] = 'true'
     }
     return target
@@ -71,22 +71,22 @@ export class RateLimit {
    *
    * @param {Response} response - Web Response instance
    * @param {number} [cost=1] - Consumed rate limit units
-   * @param {boolean} [perRoute=false] - Whether limit is route-scoped
+   * @param {boolean} [per_route=false] - Whether limit is route-scoped
    * @returns {Response} Web Response with attached rate limit headers
    */
-  static apply(response, cost = DEFAULT_RATE_LIMIT_COST, perRoute = false) {
+  static apply(response, cost = DEFAULT_RATE_LIMIT_COST, per_route = false) {
     // Verifications
     if (!(response instanceof Response)) {
       throw new TypeError('response must be an instance of Response')
     }
-    return RateLimit.set(response, cost, perRoute)
+    return RateLimit.set(response, cost, per_route)
   }
 
   /**
    * Extracts rate limit usage and route flag from a headers collection.
    *
    * @param {Headers|Object} headers - Response or request headers
-   * @returns {{ cost: number|null, perRoute: boolean }} Parsed rate limit attributes
+   * @returns {{ cost: number|null, per_route: boolean }} Parsed rate limit attributes
    */
   static parse(headers) {
     // Verifications
@@ -113,11 +113,11 @@ export class RateLimit {
       }
     }
 
-    const perRoute = String(routeHeader).trim().toLowerCase() === 'true'
+    const per_route = String(routeHeader).trim().toLowerCase() === 'true'
 
     return {
       cost,
-      perRoute
+      per_route
     }
   }
 
@@ -155,8 +155,8 @@ export class RateLimit {
     if (remainingHeader !== null && remainingHeader !== undefined && String(remainingHeader).trim() !== '') {
       const remaining = parseInt(String(remainingHeader).trim(), 10)
       if (!isNaN(remaining) && cost > remaining) {
-        const retryAfter = resetHeader ? parseInt(String(resetHeader).trim(), 10) : defaultRetryAfter
-        throw new RateLimitException(cost, remaining, !isNaN(retryAfter) && retryAfter > 0 ? retryAfter : defaultRetryAfter)
+        const retry_after = resetHeader ? parseInt(String(resetHeader).trim(), 10) : defaultRetryAfter
+        throw new RateLimitException(cost, remaining, !isNaN(retry_after) && retry_after > 0 ? retry_after : defaultRetryAfter)
       }
     }
   }
@@ -173,14 +173,14 @@ export class RateLimitException extends Error {
 
   // Object
 
-  constructor(cost, remaining, retryAfter = 60) {
+  constructor(cost, remaining, retry_after = 60) {
     // Verifications
     if (typeof cost !== 'number' || isNaN(cost) || cost < 0) {
       throw new TypeError('cost must be a non-negative number')
     } else if (typeof remaining !== 'number' || isNaN(remaining) || remaining < 0) {
       throw new TypeError('remaining must be a non-negative number')
-    } else if (typeof retryAfter !== 'number' || isNaN(retryAfter) || retryAfter < 0) {
-      throw new TypeError('retryAfter must be a non-negative number')
+    } else if (typeof retry_after !== 'number' || isNaN(retry_after) || retry_after < 0) {
+      throw new TypeError('retry_after must be a non-negative number')
     }
 
     super('rate limit exceeded: required ' + cost + ' credits but only ' + remaining + ' remaining')
@@ -188,7 +188,7 @@ export class RateLimitException extends Error {
     this.status = 429
     this.cost = cost
     this.remaining = remaining
-    this.retryAfter = retryAfter
+    this.retry_after = retry_after
   }
 
 }
